@@ -9,6 +9,10 @@ Speed choices, all standard library:
   N <= 5000 < 8192) in per-node adjacency lists built by a tight index loop.
 - Heap entries are packed integers too (distance << 13 | node) and pushed /
   popped through the C _heapq module, avoiding the heapq.py compile cost.
+  Relaxing an edge is then one packed addition: the settled key with its
+  node bits cleared (k - u == distance << 13) plus the packed edge
+  (weight << 13 | target) is exactly the neighbour's packed heap key,
+  since target < 8192 cannot carry into the weight bits.
 - When a sample of a map's road lengths is tiny (max <= 10), nodes are
   grouped into per-distance buckets instead: the heap then only holds the
   distinct distances present, which wins on zero-length / small-weight maps.
@@ -93,12 +97,14 @@ def solve(data):
                 tot += d
                 if cnt == n:
                     break
+                d13 = k - u
                 for e in adj[u]:
                     v = e & 8191
-                    nd = d + (e >> 13)
+                    kk = d13 + e
+                    nd = kk >> 13
                     if nd < dist[v]:
                         dist[v] = nd
-                        push(heap, nd << 13 | v)
+                        push(heap, kk)
         out.append(f"{cnt} {tot}")
     return "\n".join(out) + "\n"
 
